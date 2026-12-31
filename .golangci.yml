@@ -1,0 +1,30 @@
+version: "2"
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - errorlint
+    - forcetypeassert
+    - funlen
+    - gocognit
+    - gosec
+    - misspell
+    - nestif
+    - nilerr
+    - noctx
+    - revive
+    - unconvert
+    - unparam
+  settings:
+    funlen:
+      lines: 60
+    gocognit:
+      min-complexity: 15
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters: [funlen, gosec]
+formatters:
+  enable:
+    - gofumpt
+    - goimports

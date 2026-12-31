@@ -1,0 +1,6 @@
+services:
+  welcome-home:
+    build: .
+    env_file: .env
+    volumes:
+      - ./output:/app/output
