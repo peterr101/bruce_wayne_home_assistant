@@ -1,7 +1,8 @@
 # Welcome home
 
-A private house manager for your home, in audio form. Each run creates a fresh, spoken welcome message
-of about 30 seconds, ready to play when you walk in the door. It is the first part of a Home Assistant
+A personalized home assistant with a Bruce Wayne aesthetic: a poised, understated voice that welcomes
+you home like the private house manager of a grand estate. Each run creates a fresh, spoken message of
+about 30 seconds, ready to play when you walk in the door. It is the first part of a Home Assistant
 setup that will play it on a Bose SoundTouch speaker.
 
 ## What it does
@@ -18,6 +19,9 @@ Each message covers, in a few short sentences:
 An AI model writes new wording every time, in a warm, understated tone. A voice of your choice reads
 it aloud over quiet background music, which starts 2 seconds before the voice, then rises and fades
 out at the end.
+
+The Bruce Wayne style is only in the mood. She never mentions him, Batman or anything from that world,
+and any draft that does is thrown away and rewritten.
 
 For example:
 
