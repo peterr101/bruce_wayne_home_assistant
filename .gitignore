@@ -1,4 +1,7 @@
 .env
+.env.*
+!.env.example
+.claude/
 output/
 .DS_Store
 # Home Assistant keeps its own data, including accounts, next to our configuration.

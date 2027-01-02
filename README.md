@@ -41,10 +41,12 @@ All you need to do is fill in the `.env` file. Everything runs in
    cp .env.example .env
    ```
 
-2. Open `.env` and fill in the eight blank values:
+2. Open `.env` and fill in the eleven blank values:
 
    | Variable | Where to get it |
    | --- | --- |
+   | `HOME_LATITUDE`, `HOME_LONGITUDE` | Right-click your city in a maps app |
+   | `HOME_TIMEZONE` | Your [time zone's name](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), such as `Europe/London` |
    | `FINNHUB_API_KEY` | https://finnhub.io/register |
    | `GEMINI_API_KEY` | https://aistudio.google.com/apikey |
    | `GROQ_API_KEY` | https://console.groq.com/keys (Groq, not xAI's Grok) |
@@ -108,9 +110,8 @@ fails, no new audio is made.
 
 | To change | Edit |
 | --- | --- |
-| Celsius or Fahrenheit, AI models, voice, speaker volume | `.env`, then `make start` |
+| The home location, Celsius or Fahrenheit, AI models, voice, speaker volume | `.env`, then `make start` |
 | What she says and her tone | `internal/transcript/system_prompt.md` |
-| The home location | The top of `cmd/welcome-home/main.go` |
 | The music | Replace `assets/background-music.wav`, keeping the name |
 | The 15-second delay and 4-hour limit | `home-assistant/configuration.yaml`, then `docker compose restart homeassistant` |
 | Music volume, intro and fade | The top of `internal/soundtrack/soundtrack.go` |

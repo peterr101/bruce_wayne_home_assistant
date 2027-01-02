@@ -6,7 +6,7 @@ services:
     ports:
       - "8123:8123"
     environment:
-      TZ: UTC
+      TZ: ${HOME_TIMEZONE:?fill it in in .env}
       WEBHOOK_ID: ${HOME_ASSISTANT_WEBHOOK_ID:?fill it in in .env}
       SPEAKER_PLAY_URL: http://${SPEAKER_HOST:?fill it in in .env}:8091/AVTransport/Control
       SPEAKER_VOLUME_URL: http://${SPEAKER_HOST}:8090/volume

@@ -37,13 +37,6 @@ const (
 	serveAddress = ":8080"
 )
 
-// Where home is. Change all three together.
-const (
-	homeLatitude  = 0
-	homeLongitude = 0
-	homeTimezone  = "UTC"
-)
-
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	err := run(ctx, os.Args[1:])
@@ -74,10 +67,6 @@ func createMessage(ctx context.Context, cfg config.Config) error {
 	ctx, cancel := context.WithTimeout(ctx, runTimeout)
 	defer cancel()
 
-	timezone, err := time.LoadLocation(homeTimezone)
-	if err != nil {
-		return fmt.Errorf("load the home time zone: %w", err)
-	}
 	client := httpclient.New(retryDelay)
 
 	writer := transcript.Writer{
@@ -94,7 +83,7 @@ func createMessage(ctx context.Context, cfg config.Config) error {
 			},
 		},
 	}
-	message := writer.Write(ctx, gatherBriefing(ctx, client, cfg, timezone))
+	message := writer.Write(ctx, gatherBriefing(ctx, client, cfg))
 	fmt.Println(message)
 
 	voice := speech.Client{
@@ -119,16 +108,14 @@ func createMessage(ctx context.Context, cfg config.Config) error {
 
 // gatherBriefing fetches the weather and the market together. If one fails, the message goes ahead
 // without it: a shorter welcome is better than silence. The market is left out on weekends.
-func gatherBriefing(
-	ctx context.Context, client *httpclient.Client, cfg config.Config, timezone *time.Location,
-) transcript.Briefing {
+func gatherBriefing(ctx context.Context, client *httpclient.Client, cfg config.Config) transcript.Briefing {
 	forecasts := weather.Client{
-		HTTP: client, BaseURL: weather.DefaultBaseURL, Latitude: homeLatitude, Longitude: homeLongitude,
-		Timezone: timezone, TemperatureUnit: cfg.TemperatureUnit,
+		HTTP: client, BaseURL: weather.DefaultBaseURL, Latitude: cfg.HomeLatitude, Longitude: cfg.HomeLongitude,
+		Timezone: cfg.HomeTimezone, TemperatureUnit: cfg.TemperatureUnit,
 	}
 	stocks := market.Client{HTTP: client, BaseURL: market.DefaultBaseURL, APIKey: cfg.FinnhubAPIKey}
 
-	briefing := transcript.Briefing{Now: time.Now().In(timezone)}
+	briefing := transcript.Briefing{Now: time.Now().In(cfg.HomeTimezone)}
 	var group sync.WaitGroup
 	group.Go(func() {
 		report, err := forecasts.Fetch(ctx)

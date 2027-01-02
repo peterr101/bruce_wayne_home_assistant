@@ -24,10 +24,7 @@ func TestSaveReplacesThePreviousAudio(t *testing.T) {
 }
 
 func TestIsWeekend(t *testing.T) {
-	home, err := time.LoadLocation(homeTimezone)
-	if err != nil {
-		t.Fatal(err)
-	}
+	home := time.FixedZone("home", -5*60*60)
 	for now, want := range map[time.Time]bool{
 		time.Date(2027, 1, 1, 23, 59, 0, 0, home): false, // Friday at home, already Saturday in UTC.
 		time.Date(2027, 1, 2, 0, 0, 0, 0, home):   true,
