@@ -15,3 +15,4 @@ WORKDIR /app
 COPY assets ./assets
 COPY --from=build /welcome-home /usr/local/bin/welcome-home
 ENTRYPOINT ["/usr/local/bin/welcome-home"]
+CMD ["create"]

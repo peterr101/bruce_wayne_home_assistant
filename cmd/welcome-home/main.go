@@ -1,21 +1,27 @@
 // Command welcome-home writes a spoken welcome message, with the weather and the day's best stock
 // market sector, to output/welcome-home.mp3.
+//
+// "welcome-home create" makes one message. "welcome-home serve" makes one for every request from
+// Home Assistant.
 package main
 
 import (
 	"ai-home-assist/internal/components/httpclient"
 	"ai-home-assist/internal/config"
 	"ai-home-assist/internal/market"
+	"ai-home-assist/internal/server"
 	"ai-home-assist/internal/soundtrack"
 	"ai-home-assist/internal/speech"
 	"ai-home-assist/internal/transcript"
 	"ai-home-assist/internal/weather"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -28,6 +34,7 @@ const (
 	runTimeout = 3 * time.Minute
 	// writeTimeout is how long each AI provider gets before the next one takes over.
 	writeTimeout = 30 * time.Second
+	serveAddress = ":8080"
 )
 
 // Where home is. Change all three together.
@@ -39,7 +46,7 @@ const (
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	err := run(ctx)
+	err := run(ctx, os.Args[1:])
 	stop()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
@@ -47,14 +54,26 @@ func main() {
 	}
 }
 
-func run(ctx context.Context) error {
-	ctx, cancel := context.WithTimeout(ctx, runTimeout)
-	defer cancel()
-
+func run(ctx context.Context, args []string) error {
 	cfg, err := config.Load()
 	if err != nil {
 		return err
 	}
+	create := func(ctx context.Context) error { return createMessage(ctx, cfg) }
+	switch strings.Join(args, " ") {
+	case "create":
+		return create(ctx)
+	case "serve":
+		return server.Run(ctx, serveAddress, server.Handler(create))
+	default:
+		return errors.New("usage: welcome-home create|serve")
+	}
+}
+
+func createMessage(ctx context.Context, cfg config.Config) error {
+	ctx, cancel := context.WithTimeout(ctx, runTimeout)
+	defer cancel()
+
 	timezone, err := time.LoadLocation(homeTimezone)
 	if err != nil {
 		return fmt.Errorf("load the home time zone: %w", err)
@@ -99,7 +118,7 @@ func run(ctx context.Context) error {
 }
 
 // gatherBriefing fetches the weather and the market together. If one fails, the message goes ahead
-// without it: a shorter welcome is better than silence.
+// without it: a shorter welcome is better than silence. The market is left out on weekends.
 func gatherBriefing(
 	ctx context.Context, client *httpclient.Client, cfg config.Config, timezone *time.Location,
 ) transcript.Briefing {
@@ -120,6 +139,9 @@ func gatherBriefing(
 		briefing.Weather = report
 	})
 	group.Go(func() {
+		if isWeekend(briefing.Now) {
+			return
+		}
 		sector, err := stocks.BestSector(ctx)
 		if err != nil {
 			slog.Warn("leaving out the stock market", "error", err)
@@ -129,6 +151,10 @@ func gatherBriefing(
 	})
 	group.Wait()
 	return briefing
+}
+
+func isWeekend(now time.Time) bool {
+	return now.Weekday() == time.Saturday || now.Weekday() == time.Sunday
 }
 
 // save writes to a temporary file first, so a player never picks up half an audio file.

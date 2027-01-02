@@ -1,0 +1,89 @@
+default_config:
+
+rest_command:
+  create_welcome_message:
+    url: http://welcome-home:8080/welcome
+    method: post
+    timeout: 200 # The script gives up after 180 seconds.
+
+  set_speaker_volume:
+    url: !env_var SPEAKER_VOLUME_URL
+    method: post
+    timeout: 20
+    content_type: text/xml
+    payload: "<volume>{{ volume }}</volume>"
+
+  # The SoundTouch plays any link it is sent over UPnP. This is the same call Home Assistant's own
+  # SoundTouch integration makes.
+  play_on_speaker:
+    url: !env_var SPEAKER_PLAY_URL
+    method: post
+    timeout: 20
+    content_type: 'text/xml; charset="utf-8"'
+    headers:
+      SOAPAction: '"urn:schemas-upnp-org:service:AVTransport:1#SetAVTransportURI"'
+    payload: >-
+      <?xml version="1.0" encoding="utf-8"?>
+      <s:Envelope s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"
+      xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body>
+      <u:SetAVTransportURI xmlns:u="urn:schemas-upnp-org:service:AVTransport:1">
+      <InstanceID>0</InstanceID><CurrentURI>{{ audio_url }}</CurrentURI>
+      <CurrentURIMetaData></CurrentURIMetaData></u:SetAVTransportURI></s:Body></s:Envelope>
+
+# When she last spoke. Set it to an earlier time to be welcomed again sooner.
+input_datetime:
+  last_welcome:
+    name: Last welcome
+    has_date: true
+    has_time: true
+
+automation:
+  - id: welcome_home
+    alias: Welcome home
+    description: Creates a new message and plays it when the iPhone joins the home Wi-Fi.
+    mode: single
+    max_exceeded: silent
+    variables:
+      audio_url: !env_var AUDIO_URL
+      volume: !env_var SPEAKER_VOLUME
+      # Time to get through the door, counted from when the phone joins the Wi-Fi.
+      play_after_seconds: 15
+      arrived_at: "{{ now().timestamp() }}"
+    triggers:
+      - trigger: webhook
+        webhook_id: !env_var WEBHOOK_ID
+        allowed_methods: [POST]
+        local_only: true
+    conditions:
+      - alias: Not within 4 hours of the last welcome, because phones drop and rejoin Wi-Fi
+        condition: template
+        value_template: >-
+          {% set since = now().timestamp()
+                         - (state_attr('input_datetime.last_welcome', 'timestamp') | float(0)) %}
+          {{ not 0 <= since < 4 * 60 * 60 }}
+    actions:
+      - action: rest_command.create_welcome_message
+        response_variable: created
+      - alias: Stop if there is no new message, rather than replay the old one
+        condition: template
+        value_template: "{{ created.status == 204 }}"
+      - alias: Wait for what is left of the delay, since making the message took some of it
+        delay:
+          seconds: "{{ [0, play_after_seconds - (now().timestamp() - arrived_at)] | max }}"
+      - action: rest_command.set_speaker_volume
+        data:
+          volume: "{{ volume }}"
+        continue_on_error: true # The wrong volume is better than no welcome.
+      - action: rest_command.play_on_speaker
+        data:
+          # The time makes the link new, so nothing plays a saved copy of the last message.
+          audio_url: "{{ audio_url }}?t={{ now().timestamp() | int }}"
+        response_variable: played
+      - alias: Stop if the speaker refused, so that the next try isn't held back for 4 hours
+        condition: template
+        value_template: "{{ played.status == 200 }}"
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.last_welcome
+        data:
+          timestamp: "{{ now().timestamp() }}"

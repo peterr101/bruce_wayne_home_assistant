@@ -1,6 +1,28 @@
 services:
+  homeassistant:
+    container_name: homeassistant
+    image: ghcr.io/home-assistant/home-assistant:stable
+    restart: unless-stopped
+    ports:
+      - "8123:8123"
+    environment:
+      TZ: UTC
+      WEBHOOK_ID: ${HOME_ASSISTANT_WEBHOOK_ID:?fill it in in .env}
+      SPEAKER_PLAY_URL: http://${SPEAKER_HOST:?fill it in in .env}:8091/AVTransport/Control
+      SPEAKER_VOLUME_URL: http://${SPEAKER_HOST}:8090/volume
+      SPEAKER_VOLUME: ${SPEAKER_VOLUME:?fill it in in .env}
+      AUDIO_URL: http://${HOME_ASSISTANT_IP_ADDRESS:?fill it in in .env}:8123/local/welcome/welcome-home.mp3
+    volumes:
+      - ./home-assistant:/config
+      # Home Assistant serves this folder as /local/welcome, where the speaker gets the audio.
+      - ./output:/config/www/welcome:ro
+
+  # It has no ports, so only Home Assistant can reach it.
   welcome-home:
+    container_name: welcome-home
     build: .
+    command: serve
+    restart: unless-stopped
     env_file: .env
     volumes:
       - ./output:/app/output

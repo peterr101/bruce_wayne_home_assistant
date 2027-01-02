@@ -1,3 +1,6 @@
 .env
 output/
 .DS_Store
+# Home Assistant keeps its own data, including accounts, next to our configuration.
+home-assistant/*
+!home-assistant/configuration.yaml
